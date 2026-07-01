@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruleta de la Pastelería</title>
+<style>
+  :root{
+    --pink-deep:#d94f8a;
+    --pink-dark:#a83366;
+    --pink-mid:#f28bb0;
+    --pink-light:#ffd9e8;
+    --cream:#fff6f2;
+    --gold:#f4c95d;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:radial-gradient(circle at 50% 15%, var(--pink-mid) 0%, var(--pink-dark) 75%);
+    font-family:'Georgia', 'Times New Roman', serif;
+    color:var(--cream);
+    overflow:hidden;
+    padding:20px;
+  }
+  h1{
+    font-size:clamp(1.5rem, 5vw, 2.4rem);
+    letter-spacing:1px;
+    margin:0 0 6px;
+    text-align:center;
+    color:var(--cream);
+    text-shadow:0 2px 10px rgba(0,0,0,0.25);
+  }
+  .subtitle{
+    font-style:italic;
+    opacity:0.9;
+    margin-bottom:26px;
+    text-align:center;
+    font-size:1rem;
+  }
+  .wheel-wrap{
+    position:relative;
+    width:min(90vw, 380px);
+    height:min(90vw, 380px);
+  }
+  .pointer{
+    position:absolute;
+    top:-18px;
+    left:50%;
+    transform:translateX(-50%);
+    width:0;
+    height:0;
+    border-left:16px solid transparent;
+    border-right:16px solid transparent;
+    border-top:32px solid var(--gold);
+    z-index:5;
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,0.4));
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    box-shadow:0 0 0 8px var(--gold), 0 0 0 11px var(--pink-dark), 0 15px 40px rgba(0,0,0,0.4);
+    transition:transform 5.5s cubic-bezier(0.12, 0.72, 0.13, 1);
+  }
+  .hub{
+    position:absolute;
+    top:50%;
+    left:50%;
+    width:58px;
+    height:58px;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 35% 30%, #fff, var(--pink-light) 55%, var(--pink-deep) 100%);
+    border-radius:50%;
+    box-shadow:0 3px 10px rgba(0,0,0,0.4);
+    z-index:4;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    line-height:1;
+    font-size:1.7rem;
+    text-align:center;
+  }
+  .hub span{
+    transform:translateY(1px);
+  }
+  button{
+    margin-top:32px;
+    padding:14px 40px;
+    font-size:1.1rem;
+    font-family:inherit;
+    letter-spacing:1px;
+    font-weight:bold;
+    color:var(--pink-dark);
+    background:linear-gradient(180deg, #fff, var(--pink-light));
+    border:none;
+    border-radius:50px;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,0.3);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  button:hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 8px 22px rgba(0,0,0,0.35);
+  }
+  button:active:not(:disabled){
+    transform:translateY(1px);
+  }
+  button:disabled{
+    opacity:0.6;
+    cursor:default;
+  }
+  .result{
+    margin-top:20px;
+    min-height:70px;
+    text-align:center;
+  }
+  .result .amount{
+    font-size:clamp(1.8rem, 7vw, 2.8rem);
+    color:#fff;
+    font-weight:bold;
+    text-shadow:0 3px 12px rgba(0,0,0,0.35);
+    opacity:0;
+    transform:scale(0.7);
+    transition:opacity .5s ease, transform .5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .result .caption{
+    font-style:italic;
+    opacity:0;
+    transition:opacity .5s ease .3s;
+    font-size:1.05rem;
+  }
+  .result .caption.show{opacity:0.95;}
+  .result .amount.show{
+    opacity:1;
+    transform:scale(1);
+  }
+
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(74,13,44,0.55);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .4s ease;
+    padding:20px;
+  }
+  .overlay.show{
+    opacity:1;
+    pointer-events:auto;
+  }
+  .card{
+    background:linear-gradient(180deg, #fff, var(--pink-light));
+    border-radius:24px;
+    padding:36px 30px 30px;
+    max-width:360px;
+    width:100%;
+    text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,0.4);
+    border:4px solid var(--gold);
+    transform:scale(0.6) translateY(30px);
+    transition:transform .5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .overlay.show .card{
+    transform:scale(1) translateY(0);
+  }
+  .card .emoji-row{
+    font-size:2.4rem;
+    margin-bottom:8px;
+  }
+  .card h2{
+    color:var(--pink-dark);
+    font-size:1.5rem;
+    margin:0 0 10px;
+    letter-spacing:0.5px;
+  }
+  .card .win-line{
+    color:var(--pink-deep);
+    font-size:1.6rem;
+    font-weight:bold;
+    margin:0 0 18px;
+  }
+  .card .love-line{
+    color:#7a2650;
+    font-size:1.05rem;
+    margin:0 0 6px;
+  }
+  .card .signature{
+    color:var(--pink-dark);
+    font-weight:bold;
+    font-size:1.05rem;
+    letter-spacing:0.3px;
+    margin:10px 0 22px;
+    line-height:1.5;
+  }
+  .card button{
+    margin-top:0;
+    padding:10px 30px;
+    font-size:1rem;
+  }
+
+  .confetti{
+    position:fixed;
+    top:-10px;
+    font-size:20px;
+    z-index:10;
+    pointer-events:none;
+  }
+  @keyframes fall{
+    to{ transform:translateY(105vh) rotate(360deg); opacity:0.9; }
+  }
+</style>
+</head>
+<body>
+
+  <h1>🎂 ¡FELIZ CUMPLE! 🎂</h1>
+  <p class="subtitle">Girá la ruleta para ganar tu premio de cumpleaños</p>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="380" height="380"></canvas>
+    <div class="hub"><span>🎁</span></div>
+  </div>
+
+  <button id="spinBtn">Girar la ruleta</button>
+
+  <div class="result">
+    <div class="amount" id="amountText"></div>
+    <div class="caption" id="captionText">¡Felicitaciones!</div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <div class="emoji-row">🎉💸🎂</div>
+      <h2>¡Felicitaciones!</h2>
+      <p class="win-line">Ganaste 200 dólares</p>
+      <p class="love-line">Te queremos mucho</p>
+      <p class="signature">Tacho, Mili, Tía Moni &amp; Tía Silvia</p>
+      <button id="closeCard">Cerrar</button>
+    </div>
+  </div>
+
+<script>
+// Segmentos de la ruleta (sentido horario desde arriba)
+// El segmento con isWinner:true es el que SIEMPRE gana.
+const segments = [
+  { label: "🍩",  color: "#f2a6c6" },
+  { label: "🧁",  color: "#e8749f" },
+  { label: "🍪",  color: "#f2a6c6" },
+  { label: "🍭",  color: "#e8749f" },
+  { label: "💸",  color: "#c2255c", isWinner: true },
+  { label: "🍫",  color: "#e8749f" },
+  { label: "🍓",  color: "#f2a6c6" },
+  { label: "🎂",  color: "#e8749f" }
+];
+
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const size = canvas.width;
+const center = size / 2;
+const radius = size / 2 - 6;
+const segAngle = (2 * Math.PI) / segments.length;
+
+function drawWheel(){
+  ctx.clearRect(0, 0, size, size);
+  segments.forEach((seg, i) => {
+    const start = i * segAngle - Math.PI / 2;
+    const end = start + segAngle;
+
+    ctx.beginPath();
+    ctx.moveTo(center, center);
+    ctx.arc(center, center, radius, start, end);
+    ctx.closePath();
+    ctx.fillStyle = seg.color;
+    ctx.fill();
+    ctx.strokeStyle = "#fff6f2";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // emoji centrado en el segmento
+    ctx.save();
+    ctx.translate(center, center);
+    ctx.rotate(start + segAngle / 2);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "50px serif";
+    ctx.fillText(seg.label, radius * 0.62, 0);
+    ctx.restore();
+  });
+}
+drawWheel();
+
+const winnerIndex = segments.findIndex(s => s.isWinner);
+let currentRotation = 0;
+let spinning = false;
+
+const spinBtn = document.getElementById('spinBtn');
+const amountText = document.getElementById('amountText');
+const captionText = document.getElementById('captionText');
+const overlay = document.getElementById('overlay');
+const closeCard = document.getElementById('closeCard');
+
+closeCard.addEventListener('click', () => {
+  overlay.classList.remove('show');
+});
+overlay.addEventListener('click', (e) => {
+  if(e.target === overlay) overlay.classList.remove('show');
+});
+
+const confettiEmojis = ['🧁','🍰','🎉','💗','✨','🍬','🎀'];
+
+function launchConfetti(){
+  for(let i = 0; i < 60; i++){
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.textContent = confettiEmojis[Math.floor(Math.random()*confettiEmojis.length)];
+    el.style.left = Math.random() * 100 + 'vw';
+    const duration = 2.5 + Math.random() * 2;
+    const delay = Math.random() * 0.6;
+    el.style.animation = `fall ${duration}s ease-in ${delay}s forwards`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), (duration + delay) * 1000 + 200);
+  }
+}
+
+spinBtn.addEventListener('click', () => {
+  if(spinning) return;
+  spinning = true;
+  spinBtn.disabled = true;
+  amountText.classList.remove('show');
+  captionText.classList.remove('show');
+  amountText.textContent = '';
+
+  const winnerCenterAngle = winnerIndex * segAngle + segAngle / 2;
+  const jitter = (Math.random() - 0.5) * (segAngle * 0.5);
+  const extraTurns = 6 + Math.floor(Math.random() * 3);
+  const targetRotation = extraTurns * 2 * Math.PI + (2 * Math.PI - winnerCenterAngle) + jitter;
+
+  currentRotation += targetRotation;
+  canvas.style.transform = `rotate(${currentRotation}rad)`;
+
+  setTimeout(() => {
+    spinning = false;
+    spinBtn.disabled = false;
+    spinBtn.textContent = 'Girar de nuevo';
+    amountText.textContent = "¡Ganaste 200 dólares! 💸";
+    amountText.classList.add('show');
+    captionText.classList.add('show');
+    launchConfetti();
+    overlay.classList.add('show');
+  }, 5600);
+});
+</script>
+
+</body>
+</html>
